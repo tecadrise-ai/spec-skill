@@ -104,7 +104,7 @@ Do ONLY Phase 3 here. Do NOT write Phase 4 implementation or tests yet.
      (e.g. `max_retries`, `timeout_s`, model name, limits, default URLs).
    - Write `AGENTS.md` in the project root (short, commands first):
      - Setup: `uv sync`
-     - Check (the one gate, must pass before every commit):
+     - Check (the one gate, must pass before every commit, 100% offline with zero API keys):
        `uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest`
      - Run: `uv run python -m <package>`
      - Commits: conventional commits (`chore:`, `feat:`, `fix:`, `test:`); every commit must be green.
@@ -228,7 +228,7 @@ Feature: <name>
 - Stack: Python 3.12, uv, <framework>, Pydantic v2, pydantic-settings, pytest, ruff, mypy
 - Components / graph nodes: <list; LLM nodes end in _llm>
 - State and models: <Pydantic models>
-- External calls: <APIs, LLM>, client timeout + max 3 retries with backoff (one layer only)
+- External calls: <APIs, LLM>, bounded client timeout + retries from `config.toml` with backoff (one layer only); side-effecting actions are idempotent or HITL-gated; partial failures fail cleanly without partial output
 
 ## Validation and type checks
 - Input: <InputModel>, invalid input rejected with a clear message
@@ -236,18 +236,20 @@ Feature: <name>
 - LLM output: structured output (json_schema or function calling) into <OutputModel>;
   invalid -> retry once, then error
 - Config: non-secret global settings in `config.toml` (or `config.yaml`) (e.g. timeouts, max_retries, limits, defaults) + secrets in `.env` only; loaded and validated via pydantic-settings; missing secret or invalid config -> fail fast at start
+- Untrusted content / prompt injection: treat external text strictly as data, never instructions; enforce strict output schema/bounds
 - Type hints on all functions (enforced by mypy)
 
 ## Tests
-- <validation setting>: one test per scenario, LLM and HTTP mocked
+- <validation setting>: one test per scenario, LLM and HTTP mocked (runs 100% offline with zero API keys)
 - Unit tests per node/tool
 - Secret-safety assertion in the external-failure test (no secret values in logs or traces)
+- Lightweight untrusted-input / prompt-injection assertion if external text is passed to an LLM
 - Live tests only if asked, marked `@pytest.mark.live`
 
 ## Logging and tracing
 - Every step: `[YYYY-MM-DD HH:MM:SS.mmm | step | START/DONE/FAILED]: <detail>`
 - Errors log the cause, never secrets
-- Trace: <tracing setting>
+- Trace: <tracing setting> (JSONL traces also serve as the seed dataset for offline behavioral evals)
 
 ## Setup
 GitHub repo + local folder, uv init, deps, `.gitignore` (incl. `.env`),
@@ -255,4 +257,9 @@ GitHub repo + local folder, uv init, deps, `.gitignore` (incl. `.env`),
 
 ## Out of scope / production next steps
 - Skipped today: <...>
-- Production: checkpointer/persistence, rate limits, monitoring, evals from real traces
+- Production roadmap:
+  - Orchestration & durability: checkpointer/persistence, idempotent replay on partial failure
+  - Memory: short-term session state + long-term semantic memory
+  - Security: prompt-injection guardrails, tool OAuth/user isolation, security red-teaming
+  - Observability & evals: distributed tracing + automated behavioral evals from `traces/`
+  - Serving & deployment: FastAPI (sync + streaming), Docker containerization, rate limits

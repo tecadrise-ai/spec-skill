@@ -38,6 +38,10 @@ The agent stops after every phase and asks for approval, so the human stays in c
 - **Review after every commit.** Bugbot review (`/review-bugbot`) runs after each commit, and only real findings get fixed.
 - **Evidence, not claims.** The final report shows commands and their output: the gate, a real run's logs and trace, and a rejected invalid input.
 - **Safe by default.** Secrets live only in a git-ignored `.env` that the user fills in. Tunable settings live in `config.toml`, never hardcoded.
+- **Offline gate.** The whole check runs 100% offline with zero API keys: LLM and HTTP calls are mocked.
+- **Resilient external calls.** Timeouts and retries come from `config.toml` with backoff in one layer only; side-effecting actions are idempotent or human-approved, and partial failures fail cleanly.
+- **Prompt-injection aware.** External text is treated as data, never instructions, with a strict output schema and a test for untrusted input when it reaches an LLM.
+- **Production roadmap in every spec.** Durability, memory, security, observability and evals from traces, and serving and deployment.
 - **Lessons become rules.** Every agent mistake ends up as one `AGENTS.md` rule or one test.
 
 ## Workflow
@@ -141,7 +145,7 @@ spec-skill/
 - Optional live-test phase (`@pytest.mark.live`) with a real LLM
 - Eval step built from real traces (error analysis first, then binary pass/fail checks)
 - Templates for more frameworks and TypeScript projects
-- Production checklist: persistence, rate limits, monitoring
+- Generated production roadmap items as ready-to-run follow-up specs
 
 ## License
 
